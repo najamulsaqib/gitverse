@@ -53,8 +53,25 @@ build it incrementally, one command/component at a time):
 ```bash
 npm run tauri dev              # run the app (Rust + frontend, hot reload)
 npm run build                  # tsc + vite build (frontend only)
+npm test                       # vitest — frontend unit + component tests
+npm run test:watch             # vitest in watch mode
 cd src-tauri && cargo check    # type-check the Rust backend
+cd src-tauri && cargo test     # git command tests (real repos in a temp dir)
 ```
+
+## Testing
+
+- **Rust** (`src-tauri/src/commands/git.rs`, `mod tests`) — each test builds a
+  real throwaway repo under the temp dir and drives the actual Tauri commands,
+  so `git` itself is the oracle. This is where staging/patch behaviour is
+  pinned: partial stages, deletions, conflicts, CRLF, unicode paths, no-commit
+  repos.
+- **Frontend** (`vitest`, config in `vitest.config.ts`) — `src/test/setup.ts`
+  stubs the Tauri IPC bridge so an unmocked command fails loudly instead of
+  hanging. Mock the typed wrappers in `@/hooks/*`, not `invoke` itself.
+- Keep diff logic that doesn't need a DOM in
+  [src/components/RepoView/diff.ts](./src/components/RepoView/diff.ts) so it can
+  be tested directly rather than through rendered markup.
 
 ## Known pins
 

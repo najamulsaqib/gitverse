@@ -13,8 +13,11 @@ import {
   gitLog,
   gitPull,
   gitPush,
+  gitApplyLines,
   gitStage,
   gitStageAll,
+  gitStageFiles,
+  gitUnstageFiles,
   gitStashApply,
   gitStashDrop,
   gitStashList,
@@ -35,7 +38,7 @@ import {
 import { openFileInEditor, openFileWithDefault, revealFileInFileManager } from "@/hooks/useSystem";
 import { useProfilesStore } from "@/store/profiles";
 import { useUiStore } from "@/store/ui";
-import type { AccessState, Branch, Commit, FileChange, Repo, StashEntry, SyncState } from "@/types";
+import type { AccessState, ApplyMode, Branch, Commit, FileChange, Repo, StashEntry, SyncState } from "@/types";
 
 interface ReposState {
   repos: Repo[];
@@ -50,6 +53,10 @@ interface ReposState {
   accessByRepo: Record<string, AccessState>;
   stashesByRepo: Record<string, StashEntry[]>;
   selFile: string | null;
+  /** Which section the selected row sits in. A partially staged file has a row
+   * under both "Staged Changes" and "Changes", so the path alone can't say which
+   * diff to show. */
+  selStaged: boolean;
   selCommit: string | null;
   filter: string;
   summary: string;
@@ -70,15 +77,27 @@ interface ReposState {
   cherryPick: (hash: string) => Promise<void>;
   revertCommit: (hash: string) => Promise<void>;
   resetToCommit: (hash: string, mode: "soft" | "mixed" | "hard") => Promise<void>;
-  selectFile: (path: string) => void;
+  selectFile: (path: string, staged: boolean) => void;
   selectCommit: (hash: string) => void;
   saveStash: (message: string, includeUntracked: boolean) => Promise<void>;
   stashFile: (path: string) => Promise<void>;
   applyStash: (index: number) => Promise<void>;
   popStash: (index: number) => Promise<void>;
   dropStash: (index: number) => Promise<void>;
-  toggleFile: (path: string) => Promise<void>;
+  stageFile: (path: string) => Promise<void>;
+  unstageFile: (path: string) => Promise<void>;
+  /** Stage or unstage exactly these paths — what a section header shows. */
+  setStagedFiles: (paths: string[], staged: boolean) => Promise<void>;
   toggleAll: (on: boolean) => Promise<void>;
+  /** Stage, unstage or discard individual diff lines. `lines` index into the
+   * diff `hash` identifies; resolves false if git refused. */
+  applyLines: (
+    file: string,
+    staged: boolean,
+    lines: number[],
+    mode: ApplyMode,
+    hash: string,
+  ) => Promise<boolean>;
   discardFile: (path: string) => Promise<void>;
   openFile: (path: string) => Promise<void>;
   openFileWith: (path: string) => Promise<void>;
@@ -95,6 +114,21 @@ interface ReposState {
   checkAccess: () => Promise<void>;
   commit: () => Promise<void>;
 }
+
+/** Which section a status entry belongs in. Both can be true for one entry (a
+ * partially staged file), and git can also report *two* entries for one path —
+ * a staged deletion plus the untracked file that replaced it — so a path alone
+ * never identifies a row. */
+export const inStaged = (f: FileChange) => f.staged;
+export const inUnstaged = (f: FileChange) => !f.staged || f.partial;
+
+/** One row per side a file has content on, matching git's own index-vs-worktree
+ * split so each row addresses exactly one real diff. Staged first, matching the
+ * section order in the panel. */
+export const changeRows = (files: FileChange[]) => [
+  ...files.filter(inStaged).map((file) => ({ file, staged: true })),
+  ...files.filter(inUnstaged).map((file) => ({ file, staged: false })),
+];
 
 /** Guards against overlapping background fetches on a slow network. */
 let autoFetching = false;
@@ -137,6 +171,7 @@ export const useReposStore = create<ReposState>((set, get) => ({
   accessByRepo: {},
   stashesByRepo: {},
   selFile: null,
+  selStaged: false,
   selCommit: null,
   filter: "",
   summary: "",
@@ -182,7 +217,7 @@ export const useReposStore = create<ReposState>((set, get) => ({
   selectRepo: (id) => {
     const state = get();
     if (id === state.repoId) return;
-    set({ repoId: id, selFile: null, selCommit: null, filter: "", summary: "", desc: "", coAuthors: [] });
+    set({ repoId: id, selFile: null, selStaged: false, selCommit: null, filter: "", summary: "", desc: "", coAuthors: [] });
     useUiStore.getState().closeStashView();
     useUiStore.getState().setTab("changes");
     useUiStore.getState().setSyncPhase("idle");
@@ -246,9 +281,18 @@ export const useReposStore = create<ReposState>((set, get) => ({
         const mapped = history ? mapAuthors(history) : null;
 
         set((state) => {
-          let selFile = state.selFile;
-          if (status.files.length && !status.files.some((f) => f.path === selFile)) selFile = status.files[0].path;
-          else if (!status.files.length) selFile = null;
+          // Rows, not files: a partially staged file sits in both sections, so a
+          // selection is only still valid if its *side* survived too.
+          const rows = changeRows(status.files);
+          let { selFile, selStaged } = state;
+          if (!rows.some((r) => r.file.path === selFile && r.staged === selStaged)) {
+            // Staging a file's last change moves it between sections. Follow it
+            // to the other side rather than yanking the viewer to whatever
+            // happens to sort first.
+            const next = rows.find((r) => r.file.path === selFile) ?? rows[0];
+            selFile = next?.file.path ?? null;
+            selStaged = next?.staged ?? false;
+          }
 
           // When history was skipped, keep the existing list and selection.
           const nextHistory = mapped ?? state.historyByRepo[repoId] ?? [];
@@ -273,6 +317,7 @@ export const useReposStore = create<ReposState>((set, get) => ({
             },
             stashesByRepo: { ...state.stashesByRepo, [repoId]: stashes },
             selFile,
+            selStaged,
             selCommit,
           };
         });
@@ -457,8 +502,8 @@ export const useReposStore = create<ReposState>((set, get) => ({
     await get().refresh();
   },
 
-  selectFile: (path) => {
-    set({ selFile: path });
+  selectFile: (path, staged) => {
+    set({ selFile: path, selStaged: staged });
     useUiStore.getState().closeStashView();
   },
   selectCommit: (hash) => {
@@ -553,15 +598,38 @@ export const useReposStore = create<ReposState>((set, get) => ({
     set((state) => (state.coAuthors.includes(email) ? state : { coAuthors: [...state.coAuthors, email] })),
   removeCoAuthor: (email) => set((state) => ({ coAuthors: state.coAuthors.filter((e) => e !== email) })),
 
-  toggleFile: async (path) => {
-    const { repoId, repos, filesByRepo } = get();
+  stageFile: async (path) => {
+    const { repoId, repos } = get();
     const repo = repos.find((r) => r.id === repoId);
-    const file = (filesByRepo[repoId] || []).find((f) => f.path === path);
-    if (!repo || !file) return;
+    if (!repo) return;
     try {
-      await (file.staged ? gitUnstage(repo.path, path) : gitStage(repo.path, path));
+      await gitStage(repo.path, path);
     } catch (e) {
       toastErr("Failed to stage file", e);
+    }
+    await get().refresh();
+  },
+
+  unstageFile: async (path) => {
+    const { repoId, repos } = get();
+    const repo = repos.find((r) => r.id === repoId);
+    if (!repo) return;
+    try {
+      await gitUnstage(repo.path, path);
+    } catch (e) {
+      toastErr("Failed to unstage file", e);
+    }
+    await get().refresh();
+  },
+
+  setStagedFiles: async (paths, staged) => {
+    const { repoId, repos } = get();
+    const repo = repos.find((r) => r.id === repoId);
+    if (!repo || !paths.length) return;
+    try {
+      await (staged ? gitStageFiles(repo.path, paths) : gitUnstageFiles(repo.path, paths));
+    } catch (e) {
+      toastErr(staged ? "Failed to stage files" : "Failed to unstage files", e);
     }
     await get().refresh();
   },
@@ -576,6 +644,29 @@ export const useReposStore = create<ReposState>((set, get) => ({
       toastErr("Failed to stage files", e);
     }
     await get().refresh();
+  },
+
+  applyLines: async (file, staged, lines, mode, hash) => {
+    const { repoId, repos } = get();
+    const repo = repos.find((r) => r.id === repoId);
+    if (!repo || !lines.length) return false;
+
+    const verb = { stage: "Stage", unstage: "Unstage", discard: "Discard" }[mode];
+    try {
+      await gitApplyLines(repo.path, file, staged, lines, mode, hash);
+    } catch (e) {
+      toastErr(`Failed to ${verb.toLowerCase()} lines`, e);
+      // Whatever went wrong, the rendered diff is now suspect — resync it.
+      await get().refresh();
+      return false;
+    }
+    useUiStore.getState().showToast({
+      title: `${verb}d ${lines.length} line${lines.length !== 1 ? "s" : ""}`,
+      sub: `${file} · ${repo.name}`,
+      color: mode === "discard" ? "#e8506e" : "var(--color-teal)",
+    });
+    await get().refresh();
+    return true;
   },
 
   discardFile: async (path) => {

@@ -84,6 +84,13 @@ export interface FileChange {
   path: string;
   status: FileStatus;
   staged: boolean;
+  /** Changed in both the index and the working tree — staged line-by-line, or
+   * edited again after staging. `staged` is still true; `partial` is what tells
+   * the UI there's an unstaged remainder to offer alongside. */
+  partial: boolean;
+  /** Unmerged — the file carries conflict markers from a merge, rebase or
+   * cherry-pick. `staged` and `partial` are both false until it's resolved. */
+  conflicted: boolean;
   add: number;
   del: number;
 }
@@ -94,6 +101,32 @@ export interface DiffLine {
   t: DiffLineType;
   n?: string;
   a?: string;
+  /** Position in the file's diff. Line-level staging addresses lines by this. */
+  i: number;
+  /** Line number on the old side — absent for added lines. */
+  old?: number;
+  /** Line number on the new side — absent for deleted lines. */
+  new?: number;
+  /** Followed by `\ No newline at end of file`. */
+  nonl?: boolean;
+}
+
+export type ApplyMode = "stage" | "unstage" | "discard";
+
+/** One file's diff plus whether its lines can be staged individually. */
+export interface FileDiff {
+  lines: DiffLine[];
+  /** False for binary files, renames and mode-only changes — the UI falls back
+   * to whole-file staging for those. */
+  selectable: boolean;
+  /** Why it isn't selectable: `"binary"`, `"rename"` or `""`. */
+  reason: string;
+  /** The diff spans the whole file. False when it fell back to isolated hunks
+   * because the file was too large to render in full. */
+  full: boolean;
+  /** Fingerprint of this exact diff, handed back on apply so a selection made
+   * against a stale diff is rejected instead of hitting the wrong lines. */
+  hash: string;
 }
 
 export interface CommitRef {

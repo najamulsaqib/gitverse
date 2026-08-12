@@ -23,6 +23,9 @@ interface UiState {
   repoMenu: { id: string; x: number; y: number } | null;
   graphMenu: { hash: string; x: number; y: number } | null;
   fileMenu: { path: string; x: number; y: number } | null;
+  /** File awaiting discard confirmation. Lives here rather than in the context
+   * menu because the changes list's row action opens the same modal. */
+  discardFilePath: string | null;
   addAccountModalOpen: boolean;
   addRepoModalOpen: boolean;
   cloneRepoModalOpen: boolean;
@@ -51,6 +54,8 @@ interface UiState {
   closeGraphMenu: () => void;
   openFileMenu: (path: string, x: number, y: number) => void;
   closeFileMenu: () => void;
+  openDiscardFile: (path: string) => void;
+  closeDiscardFile: () => void;
   openAddAccount: () => void;
   closeAddAccount: () => void;
   openAddRepo: () => void;
@@ -84,6 +89,7 @@ export const useUiStore = create<UiState>((set) => ({
   repoMenu: null,
   graphMenu: null,
   fileMenu: null,
+  discardFilePath: null,
   addAccountModalOpen: false,
   addRepoModalOpen: false,
   cloneRepoModalOpen: false,
@@ -112,6 +118,8 @@ export const useUiStore = create<UiState>((set) => ({
   closeGraphMenu: () => set({ graphMenu: null }),
   openFileMenu: (path, x, y) => set({ fileMenu: { path, x, y } }),
   closeFileMenu: () => set({ fileMenu: null }),
+  openDiscardFile: (path) => set({ discardFilePath: path, fileMenu: null }),
+  closeDiscardFile: () => set({ discardFilePath: null }),
   openAddAccount: () => set({ addAccountModalOpen: true }),
   closeAddAccount: () => set({ addAccountModalOpen: false }),
   openAddRepo: () => set({ addRepoModalOpen: true }),

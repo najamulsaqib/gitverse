@@ -81,6 +81,14 @@ pub struct FileChange {
     pub path: String,
     pub status: String,
     pub staged: bool,
+    /// The file has changes in *both* the index and the working tree — i.e. it
+    /// was staged line-by-line, or edited again after being staged. `staged` is
+    /// still true for these; `partial` is what tells the UI there's an unstaged
+    /// remainder to show alongside.
+    pub partial: bool,
+    /// Unmerged — the file carries conflict markers from a merge, rebase or
+    /// cherry-pick. Neither `staged` nor `partial` applies until it's resolved.
+    pub conflicted: bool,
     pub add: u32,
     pub del: u32,
 }
@@ -156,6 +164,40 @@ pub struct DiffLine {
     pub n: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub a: Option<String>,
+    /// Position of this line in the file's diff. Line-level staging addresses
+    /// lines by this index: the frontend sends back the ones the user picked and
+    /// `git_apply_lines` re-parses the same diff to resolve them.
+    pub i: u32,
+    /// Line number on the old (pre-image) side — absent for added lines.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub old: Option<u32>,
+    /// Line number on the new (post-image) side — absent for deleted lines.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub new: Option<u32>,
+    /// This line was followed by `\ No newline at end of file`. Dropping the
+    /// marker when rebuilding a partial patch silently corrupts the file, so it
+    /// rides along with the line that owns it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub nonl: bool,
+}
+
+/// One file's diff plus whether it supports line-level staging. Binary files,
+/// renames and mode-only changes have nothing meaningful to select, so the UI
+/// falls back to whole-file staging for them.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileDiff {
+    pub lines: Vec<DiffLine>,
+    pub selectable: bool,
+    /// Why it isn't selectable — `"binary"`, `"rename"` or `""`.
+    pub reason: String,
+    /// The diff spans the whole file. False when it fell back to isolated hunks
+    /// because the file was too large to show in full.
+    pub full: bool,
+    /// Identifies this exact diff. Handed back to `git_apply_lines`, which
+    /// refuses to act if the file has moved on since — line indices from a stale
+    /// diff would otherwise still apply cleanly, just to the wrong lines.
+    pub hash: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

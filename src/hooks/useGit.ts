@@ -1,6 +1,16 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { Branch, Commit, CommitFileChange, DiffLine, FileChange, GitProgress, StashEntry } from "@/types";
+import type {
+  ApplyMode,
+  Branch,
+  Commit,
+  CommitFileChange,
+  DiffLine,
+  FileChange,
+  FileDiff,
+  GitProgress,
+  StashEntry,
+} from "@/types";
 
 export interface RepoStatus {
   branch: string;
@@ -14,14 +24,31 @@ export const gitStatus = (path: string) => invoke<RepoStatus>("git_status", { pa
 export const gitLog = (path: string, limit = 100) => invoke<Commit[]>("git_log", { path, limit });
 export const gitBranches = (path: string) => invoke<Branch[]>("git_branches", { path });
 export const gitDiff = (path: string, file: string, staged: boolean) =>
-  invoke<DiffLine[]>("git_diff", { path, file, staged });
+  invoke<FileDiff>("git_diff", { path, file, staged });
 export const gitCommitChanges = (path: string, hash: string) =>
   invoke<CommitFileChange[]>("git_commit_changes", { path, hash });
 export const gitCommitDiff = (path: string, hash: string, file: string) =>
   invoke<DiffLine[]>("git_commit_diff", { path, hash, file });
 
+/** Stage, unstage or discard individual lines. `lines` are indices into the diff
+ * `gitDiff(path, file, staged)` returned, and `hash` is that diff's fingerprint —
+ * the backend refuses to act if the file has changed since. */
+export const gitApplyLines = (
+  path: string,
+  file: string,
+  staged: boolean,
+  lines: number[],
+  mode: ApplyMode,
+  hash: string,
+) => invoke<void>("git_apply_lines", { path, file, staged, lines, mode, hash });
+
 export const gitStage = (path: string, file: string) => invoke<void>("git_stage", { path, file });
 export const gitUnstage = (path: string, file: string) => invoke<void>("git_unstage", { path, file });
+/** Stage/unstage exactly these files — the changes list's section headers act on
+ * the rows they show, which isn't the whole worktree once a filter is on. */
+export const gitStageFiles = (path: string, files: string[]) => invoke<void>("git_stage_files", { path, files });
+export const gitUnstageFiles = (path: string, files: string[]) => invoke<void>("git_unstage_files", { path, files });
+
 export const gitStageAll = (path: string) => invoke<void>("git_stage_all", { path });
 export const gitUnstageAll = (path: string) => invoke<void>("git_unstage_all", { path });
 export const gitDiscardFile = (path: string, file: string) => invoke<void>("git_discard_file", { path, file });

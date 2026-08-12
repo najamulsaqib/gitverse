@@ -20,6 +20,7 @@ import {
   Globe,
   KeyRound,
   Lock,
+  Minus,
   Pencil,
   Plus,
   RefreshCw,
@@ -56,6 +57,7 @@ export const IcSync = icon(RefreshCw);
 export const IcChevron = icon(ChevronDown);
 export const IcCheck = icon(Check);
 export const IcPlus = icon(Plus);
+export const IcMinus = icon(Minus);
 export const IcFilter = icon(Filter);
 export const IcSearch = icon(Search);
 export const IcLock = icon(Lock);

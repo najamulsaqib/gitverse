@@ -6,7 +6,7 @@ import { IcCopy, IcEditor, IcFolderOpen, IcStash, IcUndo, IcX } from "@/componen
 import { fileManagerActionLabel } from "@/hooks/useSystem";
 import { useReposStore } from "@/store/repos";
 import { useUiStore } from "@/store/ui";
-import { useState } from "react";
+
 
 function baseName(p: string) {
   const i = p.lastIndexOf("/");
@@ -24,7 +24,11 @@ export function FileContextMenu() {
   const openFile = useReposStore((s) => s.openFile);
   const revealFile = useReposStore((s) => s.revealFile);
   const fileAbsPath = useReposStore((s) => s.fileAbsPath);
-  const [confirmPath, setConfirmPath] = useState<string | null>(null);
+  // Shared with the changes list's per-row discard action, so both routes land
+  // on the same confirmation.
+  const confirmPath = useUiStore((s) => s.discardFilePath);
+  const openDiscardFile = useUiStore((s) => s.openDiscardFile);
+  const closeDiscard = useUiStore((s) => s.closeDiscardFile);
 
   const copy = (text: string, what: string) => {
     navigator.clipboard?.writeText(text).catch(() => { });
@@ -40,7 +44,7 @@ export function FileContextMenu() {
   const confirmDiscard = async () => {
     if (!confirmPath) return;
     await discardFile(confirmPath);
-    setConfirmPath(null);
+    closeDiscard();
   };
 
   return (
@@ -60,10 +64,7 @@ export function FileContextMenu() {
               label: "Discard changes…",
               icon: <IcUndo s={14} />,
               variant: "danger",
-              onClick: () => {
-                setConfirmPath(fileMenu.path);
-                closeFileMenu();
-              },
+              onClick: () => openDiscardFile(fileMenu.path),
             },
             {
               label: "Copy file path",
@@ -91,11 +92,11 @@ export function FileContextMenu() {
         />
       )}
       {confirmPath && (
-        <Modal onClose={() => setConfirmPath(null)} className="w-100 max-w-[calc(100%-40px)]">
+        <Modal onClose={() => closeDiscard()} className="w-100 max-w-[calc(100%-40px)]">
           <div className="relative">
             <IconButton
               className="absolute top-3.5 right-3.5 w-7.5 h-7.5 rounded-lg z-2 text-text-3 hover:bg-surface-2 hover:text-text"
-              onClick={() => setConfirmPath(null)}
+              onClick={() => closeDiscard()}
             >
               <IcX s={15} />
             </IconButton>
@@ -109,7 +110,7 @@ export function FileContextMenu() {
             </div>
           </div>
           <div className="flex items-center justify-end gap-2.25 px-6 py-3.5 border-t border-border-soft bg-[#13111f]">
-            <Button variant="ghost" onClick={() => setConfirmPath(null)}>
+            <Button variant="ghost" onClick={() => closeDiscard()}>
               Cancel
             </Button>
             <button
