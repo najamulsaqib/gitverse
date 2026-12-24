@@ -4,6 +4,7 @@ import WidgetKit
 struct ProfilesEntry: TimelineEntry {
     let date: Date
     let data: ProfilesData
+    var failure: String?
 }
 
 struct ProfilesProvider: TimelineProvider {
@@ -21,8 +22,12 @@ struct ProfilesProvider: TimelineProvider {
     /// GitVerse reloads the widget whenever profiles change; the periodic
     /// refresh only catches edits made to the file by hand.
     func getTimeline(in context: Context, completion: @escaping (Timeline<ProfilesEntry>) -> Void) {
-        let entry = ProfilesEntry(date: .now, data: .load())
-        completion(Timeline(entries: [entry], policy: .after(.now.addingTimeInterval(1800))))
+        var entries = [ProfilesEntry(date: .now, data: .load())]
+        if let failure = SwitchFailure.current {
+            entries[0].failure = failure.message
+            entries.append(ProfilesEntry(date: failure.until, data: entries[0].data))
+        }
+        completion(Timeline(entries: entries, policy: .after(.now.addingTimeInterval(1800))))
     }
 }
 
@@ -40,10 +45,12 @@ extension ProfilesData {
 struct GitVerseWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "profiles", provider: ProfilesProvider()) { entry in
-            WidgetView(data: entry.data)
+            WidgetView(entry: entry)
         }
         .configurationDisplayName("Git Profiles")
         .description("See your active git identity and switch with one click.")
         .supportedFamilies([.systemMedium, .systemLarge, .systemSmall])
+        // Added back by the views, inside what can be clicked.
+        .contentMarginsDisabled()
     }
 }

@@ -9,15 +9,6 @@ struct Profile: Decodable, Identifiable {
     let email: String
     let color: String
     let icon: String?
-
-    /// Handled by `open_urls` in src-tauri/src/commands/widget.rs.
-    var switchURL: URL {
-        var url = URLComponents()
-        url.scheme = "gitverse"
-        url.host = "switch"
-        url.queryItems = [URLQueryItem(name: "id", value: id)]
-        return url.url!
-    }
 }
 
 struct ProfilesData: Decodable {
@@ -69,22 +60,4 @@ extension Color {
             blue: Double(value & 0xff) / 255
         )
     }
-}
-
-/// SF Symbols matching the lucide icons in
-/// src/components/shared/identityIcons.tsx.
-private let symbols: [String: String] = [
-    "user": "person.fill", "briefcase": "briefcase.fill",
-    "code": "chevron.left.forwardslash.chevron.right", "terminal": "terminal.fill",
-    "rocket": "paperplane.fill", "bot": "cpu.fill", "ghost": "theatermasks.fill",
-    "cat": "cat.fill", "heart": "heart.fill", "star": "star.fill",
-    "sparkles": "sparkles", "gem": "diamond.fill", "crown": "crown.fill",
-    "zap": "bolt.fill", "flame": "flame.fill", "coffee": "cup.and.saucer.fill",
-    "leaf": "leaf.fill", "cloud": "cloud.fill", "moon": "moon.fill",
-    "globe": "globe", "compass": "safari.fill", "anchor": "ferry.fill",
-    "shield": "shield.fill",
-]
-
-func symbol(for icon: String?) -> String {
-    symbols[icon ?? ""] ?? "arrow.triangle.branch"
 }

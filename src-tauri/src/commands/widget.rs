@@ -40,14 +40,14 @@ impl WidgetState {
     }
 }
 
-fn prefs_path(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(home_dir(app)?.join(".gitverse").join("widget.json"))
+fn prefs_path() -> Result<PathBuf, String> {
+    Ok(home_dir()?.join(".gitverse").join("widget.json"))
 }
 
 /// Missing or unreadable preferences fall back to the defaults: the widget is
 /// a convenience and must never stop the app from starting.
-fn read_prefs(app: &AppHandle) -> WidgetPrefs {
-    prefs_path(app)
+fn read_prefs() -> WidgetPrefs {
+    prefs_path()
         .ok()
         .and_then(|path| std::fs::read_to_string(path).ok())
         .and_then(|contents| serde_json::from_str(&contents).ok())
@@ -58,7 +58,7 @@ pub fn save_prefs(app: &AppHandle) -> Result<(), String> {
     if NATIVE {
         return Ok(());
     }
-    let path = prefs_path(app)?;
+    let path = prefs_path()?;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
@@ -79,7 +79,7 @@ pub fn create(app: &AppHandle) -> Result<(), String> {
         return sync(app, 0);
     }
 
-    let prefs = read_prefs(app);
+    let prefs = read_prefs();
     app.state::<WidgetState>().update(|p| *p = prefs.clone());
 
     let builder = WebviewWindowBuilder::new(app, WIDGET, WebviewUrl::default())
@@ -109,7 +109,7 @@ pub fn create(app: &AppHandle) -> Result<(), String> {
         window.set_position(position).map_err(|e| e.to_string())?;
     }
 
-    let count = read_profiles(app).map(|d| d.profiles.len()).unwrap_or(0);
+    let count = read_profiles().map(|d| d.profiles.len()).unwrap_or(0);
     sync(app, count)
 }
 
@@ -186,41 +186,7 @@ fn reload_native() {
     unsafe { gitverse_reload_widgets() }
 }
 
-/// Handle a click on a profile in the macOS widget: `gitverse://switch?id=…`.
-/// Any app or web page can open such a link, so all it can do is activate a
-/// profile that already exists.
-#[cfg(target_os = "macos")]
-pub fn open_urls(app: &AppHandle, urls: &[tauri::Url]) -> Result<(), String> {
-    for url in urls {
-        if url.host_str() != Some("switch") {
-            continue;
-        }
-        let Some((_, id)) = url.query_pairs().find(|(key, _)| key == "id") else {
-            continue;
-        };
-        if read_profiles(app)?.active_id.as_deref() == Some(&*id) {
-            continue;
-        }
-        if let Err(e) = crate::commands::profiles::activate(app, &id) {
-            show_main(app)?;
-            let _ = app.emit_to(MAIN, "switch-failed", &e);
-            return Err(e);
-        }
-    }
-
-    // Opening the link made GitVerse the front app; give focus back.
-    if !is_open(app, MAIN) {
-        app.hide().map_err(|e| e.to_string())?;
-    }
-    Ok(())
-}
-
 pub fn show_main(app: &AppHandle) -> Result<(), String> {
-    // A click on the widget may have started the app without a Dock icon.
-    #[cfg(target_os = "macos")]
-    app.set_activation_policy(tauri::ActivationPolicy::Regular)
-        .map_err(|e| e.to_string())?;
-
     let window = app
         .get_webview_window(MAIN)
         .ok_or("the main window is not available")?;
@@ -231,7 +197,7 @@ pub fn show_main(app: &AppHandle) -> Result<(), String> {
 
 /// Closing the main window leaves the widget running; without the widget there
 /// would be nothing left on screen, so the app quits. On macOS the app stays in
-/// the Dock, as usual there, which also keeps widget clicks instant.
+/// the Dock, as usual there.
 pub fn close_main(app: &AppHandle) {
     if NATIVE || is_open(app, WIDGET) {
         if let Some(window) = app.get_webview_window(MAIN) {
@@ -245,7 +211,7 @@ pub fn close_main(app: &AppHandle) {
 pub fn set_visible(app: &AppHandle, visible: bool) -> Result<(), String> {
     app.state::<WidgetState>().update(|p| p.visible = visible);
     save_prefs(app)?;
-    sync(app, read_profiles(app)?.profiles.len())?;
+    sync(app, read_profiles()?.profiles.len())?;
     app.emit("widget-visibility", visible)
         .map_err(|e| e.to_string())?;
 

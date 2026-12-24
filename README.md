@@ -77,7 +77,7 @@ cd src-tauri && cargo check # type-check the Rust backend
 
 ## Status
 
-Latest release: 0.1.0. See [CHANGELOG.md](./CHANGELOG.md) for what shipped.
+Latest release: 0.1.1. See [CHANGELOG.md](./CHANGELOG.md) for what shipped.
 
 ## License
 
@@ -108,7 +108,7 @@ Requires macOS 14 or later.
    A second copy elsewhere on your Mac can stop the widget from updating.
 2. Right-click the desktop and choose **Edit Widgets**.
 3. Search for **GitVerse** and add the medium or large size. Click a profile to
-   switch to it.
+   switch to it, without opening GitVerse. Clicking empty space opens the app.
 
 The small size shows the active profile and switches to the next one when
 clicked.

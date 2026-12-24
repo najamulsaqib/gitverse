@@ -10,13 +10,13 @@ const MANAGED_END: &str = "# <<< GitVerse managed identity <<<";
 /// 1. `git config --global user.name/user.email`
 /// 2. Rewrite the GitVerse-managed block in `~/.ssh/config`
 /// 3. Best-effort refresh of the ssh-agent
-pub fn apply_identity(app: &tauri::AppHandle, profile: &Profile) -> Result<(), String> {
+pub fn apply_identity(profile: &Profile) -> Result<(), String> {
     set_git_config("user.name", &profile.name)?;
     set_git_config("user.email", &profile.email)?;
 
-    update_ssh_config(app, profile)?;
+    update_ssh_config(profile)?;
 
-    refresh_ssh_agent(app, profile);
+    refresh_ssh_agent(profile);
 
     Ok(())
 }
@@ -34,8 +34,8 @@ fn set_git_config(key: &str, value: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn update_ssh_config(app: &tauri::AppHandle, profile: &Profile) -> Result<(), String> {
-    let dir = home_dir(app)?.join(".ssh");
+fn update_ssh_config(profile: &Profile) -> Result<(), String> {
+    let dir = home_dir()?.join(".ssh");
 
     if !dir.exists() {
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -89,12 +89,12 @@ fn update_ssh_config(app: &tauri::AppHandle, profile: &Profile) -> Result<(), St
     Ok(())
 }
 
-fn refresh_ssh_agent(app: &tauri::AppHandle, profile: &Profile) {
+fn refresh_ssh_agent(profile: &Profile) {
     if let Err(e) = Command::new("ssh-add").arg("-D").output() {
         eprintln!("ssh-add -D failed: {e}");
     }
 
-    let home = match home_dir(app) {
+    let home = match home_dir() {
         Ok(home) => home,
         Err(e) => {
             eprintln!("could not resolve home directory for ssh-add: {e}");

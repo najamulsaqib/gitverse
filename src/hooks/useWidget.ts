@@ -19,11 +19,6 @@ export function onWidgetVisibility(handler: (visible: boolean) => void): Promise
   return listen<boolean>("widget-visibility", (e) => handler(e.payload));
 }
 
-/** A click in the macOS widget could not switch the profile. */
-export function onSwitchFailed(handler: (error: string) => void): Promise<UnlistenFn> {
-  return listen<string>("switch-failed", (e) => handler(e.payload));
-}
-
 /** "Add Identity…" was picked from the app menu. */
 export function onAddIdentity(handler: () => void): Promise<UnlistenFn> {
   return listen("add-identity", handler);

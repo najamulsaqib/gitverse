@@ -6,7 +6,7 @@ import { DeleteAccountModal } from "@/components/Profiles/DeleteAccountModal";
 import { ProfilesView } from "@/components/Profiles/ProfilesView";
 import { SetupGate } from "@/components/SetupGate/SetupGate";
 import { Toast } from "@/components/shared/Toast";
-import { getWidgetVisible, onAddIdentity, onSwitchFailed, onWidgetVisibility } from "@/hooks/useWidget";
+import { getWidgetVisible, onAddIdentity, onWidgetVisibility } from "@/hooks/useWidget";
 import { syncProfiles, useProfilesStore } from "@/store/profiles";
 import { useUiStore } from "@/store/ui";
 
@@ -31,7 +31,6 @@ function App() {
       syncProfiles(),
       onWidgetVisibility(ui.setWidgetVisible),
       onAddIdentity(ui.openAddAccount),
-      onSwitchFailed((e) => ui.showToast({ title: "Failed to switch identity", sub: e, color: "#e8506e" })),
     ];
     return () => unlisteners.forEach((u) => u.then((fn) => fn()));
   }, []);
