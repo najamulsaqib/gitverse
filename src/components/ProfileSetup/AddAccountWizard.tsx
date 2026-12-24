@@ -41,7 +41,7 @@ function StepRail({ step }: { step: number }) {
   return (
     <div className="w-53 flex-none bg-[#0d0c1a] border-r border-border-soft py-5.5 px-4.5 flex flex-col gap-1.5">
       <div className="flex items-center gap-2 text-[13px] font-semibold text-text mb-4">
-        <IcKey s={16} /> New account
+        <IcKey s={16} /> New profile
       </div>
       {STEPS.map((s, i) => (
         <div
@@ -221,12 +221,12 @@ export function AddAccountWizard({ dismissible = true }: { dismissible?: boolean
       closeAddAccount();
       showToast({
         title: `${account.label} added`,
-        sub: `SSH key ${account.key} ready · now active`,
+        sub: `SSH key ${account.key} ready`,
         color: account.color,
       });
     } catch (e) {
       showToast({
-        title: "Failed to add account",
+        title: "Failed to add profile",
         sub: String(e),
         color: "#e8506e",
       });
@@ -255,7 +255,7 @@ export function AddAccountWizard({ dismissible = true }: { dismissible?: boolean
           <div className="flex-1 overflow-auto pt-6.5 px-7 pb-3 flex flex-col gap-3.5">
             <h2 className="text-[19px] font-semibold tracking-[-0.01em]">Add a Git identity</h2>
             <p className="text-[13px] text-text-2 leading-[1.55] -mt-1">
-              GitVerse keeps each identity isolated. Switching writes the right{" "}
+              Switching writes the right{" "}
               <code className="font-mono text-[12px] bg-surface-2 px-1.25 py-px rounded text-indigo-light">
                 user.name
               </code>{" "}
@@ -265,7 +265,7 @@ export function AddAccountWizard({ dismissible = true }: { dismissible?: boolean
               </code>{" "}
               into{" "}
               <code className="font-mono text-[12px] bg-surface-2 px-1.25 py-px rounded text-indigo-light">
-                .git/config
+                ~/.gitconfig
               </code>{" "}
               automatically — no manual edits.
             </p>
@@ -587,7 +587,7 @@ export function AddAccountWizard({ dismissible = true }: { dismissible?: boolean
                 className="flex items-center gap-1.75 px-4.5 py-2.25 rounded-lg text-[13px]"
                 onClick={finish}
               >
-                <IcPlus s={14} sw={2} /> Add account
+                <IcPlus s={14} sw={2} /> Add profile
               </Button>
             )}
           </div>

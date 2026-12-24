@@ -1,8 +1,9 @@
 # GitVerse
 
 Local-only, open-source desktop app for managing multiple git identities (SSH
-keypairs) and everyday git workflows. No cloud, no login, no telemetry, no AI
-features. Full scope, phases, and roadmap: [BRIEF.md](./BRIEF.md).
+keypairs) and switching between them from a desktop widget. It is not a git
+client: no repo, branch, commit, or stash features. No cloud, no login, no
+telemetry, no AI features. Full scope: [BRIEF.md](./BRIEF.md).
 
 ## Stack
 
@@ -13,7 +14,7 @@ features. Full scope, phases, and roadmap: [BRIEF.md](./BRIEF.md).
 ## Non-negotiable principles
 
 - **Local only.** All persisted data lives in `~/.gitverse/profiles.json` and
-  `~/.gitverse/repos.json` — plain JSON, no database, nothing leaves the device.
+  `~/.gitverse/widget.json` — plain JSON, no database, nothing leaves the device.
 - **Wrap, don't reimplement.** Every git/SSH operation shells out to the
   system's `git` and `ssh-keygen` binaries via `std::process::Command`. Never
   reimplement git internals or bundle a git library.
@@ -32,21 +33,32 @@ features. Full scope, phases, and roadmap: [BRIEF.md](./BRIEF.md).
 
 ## Layout
 
-Target structure per [BRIEF.md](./BRIEF.md) (most of this doesn't exist yet —
-build it incrementally, one command/component at a time):
-
 - `src-tauri/src/`
-  - `main.rs` — entry point, registers commands
-  - `models.rs` — shared structs (Profile, Repo, Stash) — keep field names in
-    sync with `src/types/index.ts` (use `#[serde(rename_all = "camelCase")]`)
-  - `commands/` — one module per domain: `setup`, `profiles`, `repos`, `ssh`,
-    `git`, `config`
+  - `lib.rs` — builds the app: menu, window events, command registration
+  - `instance.rs` — keeps a single copy running on macOS and passes it widget
+    clicks (elsewhere `tauri-plugin-single-instance` does this)
+  - `models.rs` — shared structs (Profile, SshKeyInfo, WidgetPrefs) — keep field
+    names in sync with `src/types/index.ts` (use
+    `#[serde(rename_all = "camelCase")]`)
+  - `commands/` — one module per domain: `profiles`, `ssh`, `config`, `widget`
 - `src/`
-  - `components/` — one folder per feature (Sidebar, RepoView, ProfileSetup,
-    StashPanel, LogGraph, SetupGate, shared/)
-  - `store/` — Zustand slices (`profiles.ts`, `repos.ts`, `ui.ts`)
-  - `hooks/` — typed wrappers around `invoke()` (`useProfile.ts`, `useRepo.ts`)
+  - `main.tsx` — renders `App` or `Widget` depending on the window label
+  - `components/` — one folder per feature (Profiles, ProfileSetup, SetupGate,
+    Widget, shared/)
+  - `store/` — Zustand slices (`profiles.ts`, `ui.ts`)
+  - `hooks/` — typed wrappers around `invoke()` and events (`useProfile.ts`,
+    `useWidget.ts`)
   - `types/` — shared TS types mirroring the Rust models
+
+- `src-tauri/macos-widget/` — the macOS widget: a WidgetKit extension in Swift,
+  built by `build.sh` during `tauri build` (config in `tauri.macos.conf.json`).
+  `Reload.swift` is linked into the app itself by `build.rs`. Keep `Profile` in
+  `Sources/Profiles.swift` in sync with `models.rs`, and its symbol map in sync
+  with `src/components/shared/identityIcons.tsx`.
+
+The floating widget window is Windows / Linux only (`widget::NATIVE`). Row and
+header heights in `components/Widget/Widget.tsx` are mirrored as
+constants in `commands/widget.rs`, which sizes the window. Change them together.
 
 ## Dev commands
 
@@ -54,6 +66,7 @@ build it incrementally, one command/component at a time):
 npm run tauri dev              # run the app (Rust + frontend, hot reload)
 npm run build                  # tsc + vite build (frontend only)
 cd src-tauri && cargo check    # type-check the Rust backend
+npm run tauri build -- --bundles app   # macOS: the only way to get the widget
 ```
 
 ## Known pins

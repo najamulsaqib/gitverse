@@ -20,9 +20,9 @@ genuinely needs a larger change, say so and explain why before doing it.
 - `src-tauri/src/main.rs` — entry point, calls `gitverse_lib::run()`
 - `src-tauri/src/lib.rs` — builds the Tauri app, registers commands via
   `.invoke_handler(tauri::generate_handler![...])`
-- `src-tauri/src/models.rs` — shared structs (Profile, Repo, Stash, ...)
-- `src-tauri/src/commands/<domain>.rs` — one module per domain: `setup`,
-  `profiles`, `repos`, `ssh`, `git`, `config`
+- `src-tauri/src/models.rs` — shared structs (Profile, SshKeyInfo, WidgetPrefs)
+- `src-tauri/src/commands/<domain>.rs` — one module per domain:
+  `profiles`, `ssh`, `config`, `widget`
 
 Adding a command = write it in the right domain module, `#[tauri::command]`
 it, register it in `generate_handler![...]`, done. Don't touch unrelated
@@ -34,7 +34,7 @@ commands or modules.
   `git` / `ssh-keygen` / `ssh-add` via `std::process::Command`. No bundled git
   library, no reimplementing git internals.
 - **Local only.** Persisted data is plain JSON at `~/.gitverse/profiles.json`
-  and `~/.gitverse/repos.json`, read/written via `serde_json`. No database.
+  and `~/.gitverse/widget.json`, read/written via `serde_json`. No database.
 - **No cloud sync, AI, telemetry, login, or notifications.** If a task seems
   to need one of these, stop and flag it instead of implementing it.
 - **No new crate dependencies** unless the task genuinely can't be done with

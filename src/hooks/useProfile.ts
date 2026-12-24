@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { Account, ProfilesData, SshKeyInfo } from "@/types";
 
 export function generateSshKey(name: string, email: string): Promise<SshKeyInfo> {
@@ -27,4 +28,9 @@ export function removeProfile(id: string): Promise<ProfilesData> {
 
 export function setActiveProfile(id: string): Promise<ProfilesData> {
   return invoke<ProfilesData>("set_active_profile", { id });
+}
+
+/** Fires in every window whenever the saved profiles or the active one change. */
+export function onProfilesChanged(handler: (data: ProfilesData) => void): Promise<UnlistenFn> {
+  return listen<ProfilesData>("profiles-changed", (e) => handler(e.payload));
 }
