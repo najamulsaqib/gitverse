@@ -5,6 +5,27 @@ All notable changes to GitVerse are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+GitVerse is now focused on one job: managing git identities and switching
+between them.
+
+### Added
+- macOS: a native widget in the system widget gallery that shows your profiles
+  and switches between them in one click (macOS 14 or later).
+- Windows and Linux: the same as a small always-on-top window. It remembers its
+  position and stays open when the main window is closed.
+- Profile list as the main window, with switch, edit, and delete on each profile.
+
+### Changed
+- macOS 11 is now the minimum version.
+- Launching GitVerse while it is already running brings back the open copy.
+
+### Removed
+- The git client: repositories, cloning, branches, commits, diffs, stashes,
+  history, and editor integration. An existing `~/.gitverse/repos.json` is no
+  longer read and can be deleted.
+
 ## [0.0.1] - 2026-06-21 (pre-release)
 
 First public pre-release of GitVerse — a local-only, open-source desktop app

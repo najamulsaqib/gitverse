@@ -13,10 +13,11 @@
     "windows": [
       {
         "title": "GitVerse",
-        "width": 1024,
-        "height": 768,
-        "minWidth": 1024,
-        "minHeight": 768
+        "visible": false,
+        "width": 860,
+        "height": 640,
+        "minWidth": 800,
+        "minHeight": 620
       }
     ],
     "security": {

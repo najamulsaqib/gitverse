@@ -17,12 +17,12 @@ genuinely needs a larger change, say so and explain why before doing it.
 
 ## Architecture you work within
 
-- `src/components/<Feature>/` — one folder per feature (Sidebar, RepoView,
-  ProfileSetup, StashPanel, LogGraph, SetupGate). Shared primitives (Button,
+- `src/components/<Feature>/` — one folder per feature (Profiles,
+  ProfileSetup, SetupGate, Widget). Shared primitives (Button,
   Modal, Badge) live in `src/components/shared/`.
-- `src/store/` — Zustand slices (`profiles.ts`, `repos.ts`, `ui.ts`)
+- `src/store/` — Zustand slices (`profiles.ts`, `ui.ts`)
 - `src/hooks/` — typed wrappers around Tauri's `invoke()` (`useProfile.ts`,
-  `useRepo.ts`, `useTauri.ts`)
+  `useWidget.ts`)
 - `src/types/` — TS types mirroring the Rust models in
   `src-tauri/src/models.rs`
 
@@ -52,8 +52,7 @@ existing components/slices/stores while you're in there.
   `import { useProfile } from "@/hooks/useProfile"`. The alias maps to `src/`
   via `tsconfig.json` `paths` and `vite.config.ts` `resolve.alias`.
 - Local component state (`useState`) for view-only UI; Zustand for anything
-  shared across components (active profile, selected repo/branch, pinned
-  repos).
+  shared across components (profiles, active profile, open modals).
 - Keep `src/types/index.ts` in sync with `src-tauri/src/models.rs` — both
   sides use camelCase. If a task changes one, update the other (or call it out
   clearly in your summary if the Rust side is out of scope).

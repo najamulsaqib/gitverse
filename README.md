@@ -6,7 +6,7 @@
 
 <p align="center">
   A local-only, open-source desktop app for managing multiple git identities<br/>
-  and everyday git workflows. No cloud. No login. No telemetry. No AI.
+  and switching between them from a desktop widget. No cloud. No login. No telemetry. No AI.
 </p>
 
 ---
@@ -26,14 +26,13 @@ constantly fight with:
 - Manages multiple git identities locally via SSH keypairs
 - Switches the active identity with one click — updates `~/.gitconfig` and
   `~/.ssh/config`
-- Provides a clean UI for everyday git work: branches, commits, diffs,
-  stashes, and history
-- Opens repos in whatever editor you already use
+- Puts a small widget on your desktop that shows the active identity and
+  switches it
 - Stores everything in plain JSON on your machine — nothing leaves the device
 
-It does **not** do cloud sync, PR management, AI features, logins, or
-telemetry — and never will. See [BRIEF.md](./BRIEF.md) for the full scope,
-phases, and roadmap.
+It is **not** a git client, so keep using the one you like. It does **not** do
+cloud sync, PR management, AI features, logins, or
+telemetry — and never will. See [BRIEF.md](./BRIEF.md) for the full scope.
 
 ## Features
 
@@ -41,11 +40,9 @@ phases, and roadmap.
   keypairs, generated via the system `ssh-keygen`.
 - **One-click switching** — activate a profile to update `~/.gitconfig` and
   `~/.ssh/config` instantly.
-- **Repository management** — add existing local repos or clone over SSH.
-- **Everyday git** — staging, committing, branches, diffs, and history.
-- **Commit graph** — visual log of your branch history.
-- **Stash management** — create, apply, and drop stashes.
-- **Editor integration** — open any repo in your editor of choice.
+- **Desktop widget** — see the active identity and switch with one click. On
+  macOS it is a native widget from the system gallery; on Windows and Linux it
+  is a small window that stays on top.
 - **Native menu** and a focused, dark-only interface.
 
 ## Tech stack
@@ -80,10 +77,7 @@ cd src-tauri && cargo check # type-check the Rust backend
 
 ## Status
 
-`v0.0.1` — first public pre-release. Phase 1 (identity management, repo
-management, branches, commits/diffs, stash, history) is in place. See
-[CHANGELOG.md](./CHANGELOG.md) for what shipped and [BRIEF.md](./BRIEF.md) for
-the roadmap.
+Pre-release. See [CHANGELOG.md](./CHANGELOG.md) for what shipped.
 
 ## License
 
@@ -105,3 +99,16 @@ Then open it normally.
 Right-click the app → Open → click **Open Anyway** when prompted.
 
 This is a one-time step. The app runs normally after that.
+
+## Adding the macOS widget
+
+Requires macOS 14 or later.
+
+1. Move GitVerse to `/Applications`, replacing any older copy, and open it once.
+   A second copy elsewhere on your Mac can stop the widget from updating.
+2. Right-click the desktop and choose **Edit Widgets**.
+3. Search for **GitVerse** and add the medium or large size. Click a profile to
+   switch to it.
+
+The small size shows the active profile and switches to the next one when
+clicked.

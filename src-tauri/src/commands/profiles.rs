@@ -1,7 +1,10 @@
 use std::path::PathBuf;
 
+use tauri::Emitter;
+
 use crate::commands::config::apply_identity;
 use crate::commands::ssh::home_dir;
+use crate::commands::widget;
 use crate::models::{Profile, ProfilesData};
 
 fn profiles_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
@@ -25,10 +28,16 @@ pub(crate) fn read_profiles(app: &tauri::AppHandle) -> Result<ProfilesData, Stri
     serde_json::from_str(&contents).map_err(|e| e.to_string())
 }
 
+/// Persist the profiles, then bring every window up to date: the main window and
+/// the widget both render from the `profiles-changed` payload.
 fn write_profiles(app: &tauri::AppHandle, data: &ProfilesData) -> Result<(), String> {
     let path = profiles_path(app)?;
     let contents = serde_json::to_string_pretty(data).map_err(|e| e.to_string())?;
-    std::fs::write(&path, contents).map_err(|e| e.to_string())
+    std::fs::write(&path, contents).map_err(|e| e.to_string())?;
+
+    app.emit("profiles-changed", data)
+        .map_err(|e| e.to_string())?;
+    widget::sync(app, data.profiles.len())
 }
 
 #[tauri::command]
@@ -104,7 +113,11 @@ pub fn remove_profile(app: tauri::AppHandle, id: String) -> Result<ProfilesData,
 
 #[tauri::command]
 pub fn set_active_profile(app: tauri::AppHandle, id: String) -> Result<ProfilesData, String> {
-    let mut data = read_profiles(&app)?;
+    activate(&app, &id)
+}
+
+pub fn activate(app: &tauri::AppHandle, id: &str) -> Result<ProfilesData, String> {
+    let mut data = read_profiles(app)?;
 
     let profile = data
         .profiles
@@ -113,11 +126,11 @@ pub fn set_active_profile(app: tauri::AppHandle, id: String) -> Result<ProfilesD
         .ok_or_else(|| format!("no profile with id \"{id}\""))?
         .clone();
 
-    data.active_id = Some(id);
+    data.active_id = Some(id.to_string());
 
-    apply_identity(&app, &profile)?;
+    apply_identity(app, &profile)?;
 
-    write_profiles(&app, &data)?;
+    write_profiles(app, &data)?;
 
     Ok(data)
 }

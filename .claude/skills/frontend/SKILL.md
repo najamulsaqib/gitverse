@@ -11,12 +11,12 @@ the project-specific conventions for `src/`.
 
 ## Architecture
 
-- `src/components/<Feature>/` — one folder per feature (Sidebar, RepoView,
-  ProfileSetup, StashPanel, LogGraph, SetupGate). Shared primitives (Button,
+- `src/components/<Feature>/` — one folder per feature (Profiles,
+  ProfileSetup, SetupGate, Widget). Shared primitives (Button,
   Modal, Badge) live in `src/components/shared/`.
-- `src/store/` — Zustand slices (`profiles.ts`, `repos.ts`, `ui.ts`)
+- `src/store/` — Zustand slices (`profiles.ts`, `ui.ts`)
 - `src/hooks/` — typed wrappers around Tauri's `invoke()` (`useProfile.ts`,
-  `useRepo.ts`, `useTauri.ts`)
+  `useWidget.ts`)
 - `src/types/` — TS types mirroring the Rust models in `src-tauri/src/models.rs`
 
 When adding a new major view/page (Feature): create a new component in its own
@@ -50,8 +50,8 @@ restructure existing components/slices while you're in there.
   with the matching TS type from `src/types/`. Wrap these calls in
   `try/catch` blocks and expose error states from the hook.
 - **State:** local component state (`useState`) for view-only UI; Zustand
-  (`src/store/`) for anything shared across components (active profile,
-  selected repo/branch, pinned repos).
+  (`src/store/`) for anything shared across components (profiles, active
+  profile, open modals).
 - **Prefer HTML/CSS over `useEffect`.** If a behavior can be expressed
   declaratively with an HTML attribute or CSS, do that instead of reaching for
   `useEffect` + DOM manipulation. E.g. disable autocorrect via
@@ -77,17 +77,6 @@ restructure existing components/slices while you're in there.
   opacity shorthand: `bg-amber/[0.12]` → `bg-amber/12`. When porting pixel
   values from the design handoff, convert to the scale up front instead of
   leaving arbitrary values for the linter to rewrite later.
-- **Render large lists progressively, never all at once.** Any list that can
-  grow unbounded (diff lines, commit history, file lists, search results) must
-  paint an initial chunk and append more as the user scrolls — dumping thousands
-  of rows into the DOM freezes the app (e.g. a 15k-line diff). The canonical
-  pattern is `useProgressiveCount` in
-  [src/components/RepoView/DiffView.tsx](../../../src/components/RepoView/DiffView.tsx):
-  hold a `count` in state (start at one `CHUNK`), render `items.slice(0, count)`,
-  and bump `count` by `CHUNK` via an `IntersectionObserver` on a bottom sentinel,
-  resetting `count` when the source data changes. Reuse this approach (or true
-  windowing like the absolutely-positioned virtualised rows in `LogGraph/`) for
-  every new long list rather than mapping the full array.
 - **Types:** keep `src/types/index.ts` in sync with `src-tauri/src/models.rs`
   (camelCase fields on both sides via `serde(rename_all = "camelCase")`). If a
   task changes one, update the other in the same change.

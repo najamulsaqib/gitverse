@@ -28,8 +28,6 @@
   --animate-toast-in: toast-in 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   --animate-toast-out: toast-out 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
   --animate-fade-in: fade-in 0.18s ease;
-  --animate-fade-out: fade-out 0.18s ease;
-  --animate-id-pulse: id-pulse 1.1s ease-out;
 }
 
 @keyframes spin {
@@ -75,25 +73,6 @@
     opacity: 1;
   }
 }
-@keyframes fade-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-@keyframes id-pulse {
-  0% {
-    box-shadow: 0 0 0 0 var(--pulse-color, transparent);
-  }
-  30% {
-    box-shadow: 0 0 0 2px var(--pulse-color, transparent);
-  }
-  100% {
-    box-shadow: 0 0 0 0 transparent;
-  }
-}
 
 html,
 body,
@@ -110,9 +89,13 @@ body {
   font-family: var(--font-sans);
 }
 
-/* App chrome (rows, labels, the git graph, etc.) isn't text-selectable — it's a
-   desktop UI, not a document. Text inputs stay selectable, and the code diff
-   opts back in via Tailwind's `select-text` utility (see DiffView). */
+/* The widget window is transparent so its rounded corners show the desktop. */
+body:has([data-widget]) {
+  background-color: transparent;
+}
+
+/* App chrome isn't text-selectable — it's a desktop UI, not a document. Text
+   inputs stay selectable, and elements can opt in with `select-text`. */
 body {
   user-select: none;
   -webkit-user-select: none;
@@ -123,29 +106,6 @@ textarea,
 [contenteditable="true"] {
   user-select: text;
   -webkit-user-select: text;
-}
-
-/* Diff syntax-highlight tokens (output by components/shared/highlight.ts via
-   dangerouslySetInnerHTML, so they can't be Tailwind utility classes) */
-.t-kw {
-  color: var(--color-indigo-light);
-  font-weight: 500;
-}
-.t-str {
-  color: var(--color-teal-light);
-}
-.t-num {
-  color: var(--color-amber);
-}
-.t-com {
-  color: #5b567f;
-  font-style: italic;
-}
-.t-fn {
-  color: #8fb8ff;
-}
-.t-type {
-  color: #f0b5d0;
 }
 
 /* Global scrollbar styling — thin, indigo thumb */
@@ -179,52 +139,4 @@ textarea,
 
 .scrollbar-none::-webkit-scrollbar {
   display: none;
-}
-
-/* Account rail edge fade */
-@property --rail-top {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-@property --rail-bottom {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 24px;
-}
-.account-rail-scroll {
-  --rail-top: 0px;
-  --rail-bottom: 24px;
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    black var(--rail-top),
-    black calc(100% - var(--rail-bottom)),
-    transparent 100%
-  );
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    black var(--rail-top),
-    black calc(100% - var(--rail-bottom)),
-    transparent 100%
-  );
-}
-@supports (animation-timeline: scroll()) {
-  .account-rail-scroll {
-    animation: rail-edge-fade linear both;
-    animation-timeline: scroll(self block);
-  }
-}
-@keyframes rail-edge-fade {
-  /* near the top: no top fade, bottom fades */
-  0% {
-    --rail-top: 0px;
-    --rail-bottom: 24px;
-  }
-  /* near the bottom: top fades, no bottom fade */
-  100% {
-    --rail-top: 24px;
-    --rail-bottom: 0px;
-  }
 }

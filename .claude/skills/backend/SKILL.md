@@ -1,6 +1,6 @@
 ---
 name: backend
-description: Work on GitVerse's Rust/Tauri backend (src-tauri/) - Tauri commands, profile/repo config I/O, SSH and git shell-outs. Use when implementing or modifying anything under src-tauri/.
+description: Work on GitVerse's Rust/Tauri backend (src-tauri/) - Tauri commands, profile config I/O, SSH and git shell-outs. Use when implementing or modifying anything under src-tauri/.
 ---
 
 # GitVerse Backend (Rust / Tauri)
@@ -14,9 +14,9 @@ the project-specific conventions for `src-tauri/`.
 - `src-tauri/src/main.rs` — entry point, calls `gitverse_lib::run()`
 - `src-tauri/src/lib.rs` — builds the Tauri app, registers commands via
   `.invoke_handler(tauri::generate_handler![...])`
-- `src-tauri/src/models.rs` — shared structs (Profile, Repo, Stash, ...)
-- `src-tauri/src/commands/<domain>.rs` — one module per domain: `setup`,
-  `profiles`, `repos`, `ssh`, `git`, `config`
+- `src-tauri/src/models.rs` — shared structs (Profile, SshKeyInfo, WidgetPrefs)
+- `src-tauri/src/commands/<domain>.rs` — one module per domain:
+  `profiles`, `ssh`, `config`, `widget`
 
 When adding a new command: write the function in the right domain module,
 `#[tauri::command]` it, add it to `generate_handler![...]` in `lib.rs`, and
@@ -27,8 +27,7 @@ restructure other commands while you're in there.
 
 - **Own the processing — the frontend is a thin view.** Data shaping,
   derivation, and business logic live here, not in React. Commands should return
-  ready-to-render view models: resolve relationships (e.g. join a repo to its
-  owner), compute counts, format strings/labels, and apply sorting/filtering
+  ready-to-render view models: resolve relationships, compute counts, format strings/labels, and apply sorting/filtering
   server-side so the frontend can render the result directly without loops,
   `find`/`filter`/`reduce`, or multi-branch label resolution. When a frontend
   task is tempted to process raw data on the client, the fix is usually to
@@ -43,7 +42,7 @@ restructure other commands while you're in there.
   `#[derive(Serialize, Deserialize)]` and `#[serde(rename_all = "camelCase")]`
   so field names match `src/types/index.ts` without manual renaming on either
   side. If you add/change a field here, update the TS type in the same change.
-- **Config files.** `~/.gitverse/profiles.json` and `~/.gitverse/repos.json`
+- **Config files.** `~/.gitverse/profiles.json` and `~/.gitverse/widget.json`
   are plain JSON read/written via `serde_json`. Create `~/.gitverse/` if
   missing; don't add a database, migrations, or a config format.
 - **No new dependencies** unless the task genuinely requires one — this app's

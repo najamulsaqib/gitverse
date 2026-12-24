@@ -1,4 +1,6 @@
 mod commands;
+#[cfg(target_os = "macos")]
+mod instance;
 mod models;
 
 // On macOS, pressing Escape while the window is in native fullscreen sends
@@ -40,9 +42,9 @@ fn keep_fullscreen_on_escape(window: &tauri::WebviewWindow) {
     }
 }
 
-/// Build GitVerse's native application menu. Item ids on the custom entries are
-/// emitted to the frontend as `menu-action` events; the predefined items
-/// (clipboard, window controls) are handled natively by the OS.
+/// Build GitVerse's native application menu. Custom entries are handled in
+/// `on_menu_event`; the predefined items (clipboard, window controls) are
+/// handled natively by the OS.
 fn build_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
 
@@ -50,9 +52,8 @@ fn build_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::
         name: Some("GitVerse".into()),
         version: Some(env!("CARGO_PKG_VERSION").into()),
         comments: Some(
-            "Manage multiple git identities (SSH keypairs) and everyday git \
-             workflows — branches, commits, diffs, stashes, and history. \
-             Local-only: no cloud, no login, no telemetry, no AI."
+            "Manage multiple git identities (SSH keypairs) and switch between \
+             them from a desktop widget. Local-only: no cloud, no login, no telemetry, no AI."
                 .into(),
         ),
         authors: Some(vec!["GitVerse contributors".into()]),
@@ -86,21 +87,6 @@ fn build_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::
         &[
             &MenuItem::with_id(
                 app,
-                "add-repo",
-                "Add Repository…",
-                true,
-                Some("CmdOrCtrl+O"),
-            )?,
-            &MenuItem::with_id(
-                app,
-                "clone-repo",
-                "Clone Repository…",
-                true,
-                Some("CmdOrCtrl+Shift+O"),
-            )?,
-            &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(
-                app,
                 "add-identity",
                 "Add Identity…",
                 true,
@@ -123,47 +109,6 @@ fn build_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::
             &PredefinedMenuItem::copy(app, None)?,
             &PredefinedMenuItem::paste(app, None)?,
             &PredefinedMenuItem::select_all(app, None)?,
-            &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(
-                app,
-                "stage-all",
-                "Stage All Changes",
-                true,
-                Some("CmdOrCtrl+Shift+A"),
-            )?,
-            &MenuItem::with_id(
-                app,
-                "unstage-all",
-                "Unstage All Changes",
-                true,
-                None::<&str>,
-            )?,
-            &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(
-                app,
-                "stash-changes",
-                "Stash Changes…",
-                true,
-                Some("CmdOrCtrl+Shift+S"),
-            )?,
-        ],
-    )?;
-
-    let repo_menu = Submenu::with_items(
-        app,
-        "Repository",
-        true,
-        &[
-            &MenuItem::with_id(app, "new-branch", "New Branch…", true, Some("CmdOrCtrl+B"))?,
-            &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(
-                app,
-                "sync",
-                "Sync (Fetch · Push · Pull)",
-                true,
-                Some("CmdOrCtrl+S"),
-            )?,
-            &MenuItem::with_id(app, "refresh", "Refresh", true, Some("CmdOrCtrl+R"))?,
         ],
     )?;
 
@@ -173,6 +118,18 @@ fn build_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::
         true,
         &[&PredefinedMenuItem::fullscreen(app, None)?],
     )?;
+    if !commands::widget::NATIVE {
+        view_menu.prepend_items(&[
+            &MenuItem::with_id(
+                app,
+                "toggle-widget",
+                "Show/Hide Desktop Widget",
+                true,
+                Some("CmdOrCtrl+Shift+W"),
+            )?,
+            &PredefinedMenuItem::separator(app)?,
+        ])?;
+    }
 
     let window_menu = Submenu::with_items(
         app,
@@ -188,40 +145,65 @@ fn build_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::
 
     Menu::with_items(
         app,
-        &[
-            &app_menu,
-            &file_menu,
-            &edit_menu,
-            &repo_menu,
-            &view_menu,
-            &window_menu,
-        ],
+        &[&app_menu, &file_menu, &edit_menu, &view_menu, &window_menu],
     )
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    use commands::widget;
+    use tauri::{Emitter, Manager, RunEvent, WindowEvent};
+
+    let builder = tauri::Builder::default();
+    // Must be the first plugin. Relaunching while only the widget is open
+    // brings the main window back instead of starting a second copy. macOS has
+    // its own version of this, see instance.rs.
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        log_err(widget::show_main(app));
+    }));
+
+    let app = builder
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_dialog::init())
         .menu(build_menu)
-        .on_menu_event(|app, event| {
-            use tauri::Emitter;
-            // Forward the clicked item's id to the frontend, which maps it to the
-            // matching store action (open a modal, sync, refresh, …).
-            let _ = app.emit("menu-action", event.id().0.as_str());
-        })
-        .setup(|_app| {
-            #[cfg(target_os = "macos")]
-            {
-                use tauri::Manager;
-                if let Some(window) = _app.get_webview_window("main") {
-                    keep_fullscreen_on_escape(&window);
-                }
+        .on_menu_event(|app, event| match event.id().0.as_str() {
+            "toggle-widget" => log_err(widget::toggle(app)),
+            // The wizard lives in the main window, which may be hidden.
+            "add-identity" => {
+                log_err(widget::show_main(app));
+                let _ = app.emit_to(widget::MAIN, "add-identity", ());
             }
+            _ => {}
+        })
+        .manage(widget::WidgetState::default())
+        .setup(|app| {
+            #[cfg(target_os = "macos")]
+            if let Some(window) = app.get_webview_window(widget::MAIN) {
+                keep_fullscreen_on_escape(&window);
+            }
+            log_err(widget::create(app.handle()));
+            // On macOS this waits until we know why the app was started (below).
+            #[cfg(not(target_os = "macos"))]
+            log_err(widget::show_main(app.handle()));
             Ok(())
         })
-        .manage(commands::git::WatchState::default())
+        .on_window_event(|window, event| {
+            let app = window.app_handle();
+            match (window.label(), event) {
+                (widget::MAIN, WindowEvent::CloseRequested { api, .. }) => {
+                    api.prevent_close();
+                    widget::close_main(app);
+                }
+                (widget::WIDGET, WindowEvent::CloseRequested { api, .. }) => {
+                    api.prevent_close();
+                    log_err(widget::set_visible(app, false));
+                }
+                (widget::WIDGET, WindowEvent::Moved(position)) => {
+                    widget::remember_position(app, position);
+                }
+                _ => {}
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             commands::ssh::generate_ssh_key,
             commands::ssh::list_ssh_keys,
@@ -230,49 +212,57 @@ pub fn run() {
             commands::profiles::update_profile,
             commands::profiles::remove_profile,
             commands::profiles::set_active_profile,
-            commands::repos::validate_repo,
-            commands::repos::clone_repo,
-            commands::repos::get_repos,
-            commands::repos::repo_view,
-            commands::repos::add_repo,
-            commands::repos::update_repo,
-            commands::repos::remove_repo,
-            commands::repos::set_active_repo,
-            commands::git::git_status,
-            commands::git::git_log,
-            commands::git::git_branches,
-            commands::git::git_diff,
-            commands::git::git_commit_changes,
-            commands::git::git_commit_diff,
-            commands::git::git_stage,
-            commands::git::git_unstage,
-            commands::git::git_stage_all,
-            commands::git::git_unstage_all,
-            commands::git::git_discard_file,
-            commands::git::git_stash_list,
-            commands::git::git_stash_save,
-            commands::git::git_stash_apply,
-            commands::git::git_stash_pop,
-            commands::git::git_stash_drop,
-            commands::git::git_stash_changes,
-            commands::git::git_stash_diff,
-            commands::git::git_commit,
-            commands::git::git_checkout,
-            commands::git::git_cherry_pick,
-            commands::git::git_revert,
-            commands::git::git_reset,
-            commands::git::git_default_branch,
-            commands::git::git_fetch,
-            commands::git::git_push,
-            commands::git::git_pull,
-            commands::git::git_fetch_silent,
-            commands::git::git_check_access,
-            commands::git::watch_repo,
-            commands::git::unwatch_repo,
-            commands::system::open_repo_in_editor,
-            commands::system::open_file_in_editor,
-            commands::system::open_file_with_default,
+            widget::get_widget_visible,
+            widget::set_widget_visible,
+            widget::open_main_window,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+
+    // Set when a click on the macOS widget started the app.
+    #[cfg(target_os = "macos")]
+    let mut started_by_widget = false;
+    // If claiming fails, carry on: a second copy beats an app that won't open.
+    #[cfg(target_os = "macos")]
+    let first_copy = instance::claim(app.handle()).unwrap_or_else(|e| {
+        log_err(Err(e));
+        true
+    });
+
+    app.run(move |app, event| match event {
+        RunEvent::Exit => log_err(widget::save_prefs(app)),
+        // Another copy is already running: hand over what this one was opened
+        // for. `Opened`, if there is a link, comes before `Ready`.
+        #[cfg(target_os = "macos")]
+        RunEvent::Opened { urls } if !first_copy => {
+            started_by_widget = true;
+            log_err(instance::forward(app, &urls));
+            app.exit(0);
+        }
+        #[cfg(target_os = "macos")]
+        RunEvent::Ready if !first_copy && !started_by_widget => {
+            log_err(instance::forward(app, &[]));
+            app.exit(0);
+        }
+        // The window starts hidden (see tauri.conf.json) so that switching from
+        // the widget doesn't pop it open.
+        #[cfg(target_os = "macos")]
+        RunEvent::Ready if !started_by_widget => log_err(widget::show_main(app)),
+        #[cfg(target_os = "macos")]
+        RunEvent::Opened { urls } => {
+            started_by_widget = true;
+            log_err(widget::open_urls(app, &urls));
+        }
+        // Clicking the Dock icon with no window open.
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { .. } => log_err(widget::show_main(app)),
+        _ => {}
+    });
+}
+
+/// Report a failure that has no window to surface in.
+fn log_err(result: Result<(), String>) {
+    if let Err(e) = result {
+        eprintln!("{e}");
+    }
 }
