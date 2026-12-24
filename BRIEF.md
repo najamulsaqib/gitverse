@@ -49,9 +49,10 @@ When a profile is activated, the app:
 A WidgetKit extension written in Swift (`src-tauri/macos-widget/`), bundled in the app's `Contents/PlugIns`. It needs macOS 14 or later.
 
 - **Reading:** WidgetKit extensions are sandboxed. An entitlement gives this one read-only access to `~/.gitverse/`, and nothing else in the home folder.
-- **Switching:** a click opens `gitverse://switch?id=<profile>`. The app does the switch, starting in the background if it isn't running. The link can only activate a profile that already exists.
-- **Refreshing:** the app asks WidgetKit to reload the widget after every profile change.
-- **Building:** `macos-widget/build.sh` runs before bundling and needs only the Xcode Command Line Tools.
+- **Switching:** a click runs an App Intent inside the widget, so GitVerse never opens. The sandbox keeps the widget itself away from git and `~/.ssh`, so the intent asks a small XPC service bundled with it, which only the widget can reach, to run `gitverse --switch <profile>`. That does the switch without a window or Dock icon and quits. If GitVerse is open, it is told to refresh. If the switch fails, the widget shows why for a few seconds.
+- **Refreshing:** the app and the widget's own clicks ask WidgetKit to reload the widget after every profile change.
+- **Icons:** `macos-widget/icons.mjs` renders the app's React icons to SVG files at build time, so both always look the same.
+- **Building:** `macos-widget/build.sh` runs before bundling and needs only the Xcode Command Line Tools and the app's own `node_modules`.
 
 The small size is a single click target, so it shows the active profile and switches to the next one. Medium lists up to 3 profiles and large up to 6.
 

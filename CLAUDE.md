@@ -35,8 +35,9 @@ telemetry, no AI features. Full scope: [BRIEF.md](./BRIEF.md).
 
 - `src-tauri/src/`
   - `lib.rs` — builds the app: menu, window events, command registration
-  - `instance.rs` — keeps a single copy running on macOS and passes it widget
-    clicks (elsewhere `tauri-plugin-single-instance` does this)
+  - `instance.rs` — macOS: `gitverse --switch <id>`, which the widget runs to
+    switch without opening the app, and keeping a single copy running (elsewhere
+    `tauri-plugin-single-instance` does that)
   - `models.rs` — shared structs (Profile, SshKeyInfo, WidgetPrefs) — keep field
     names in sync with `src/types/index.ts` (use
     `#[serde(rename_all = "camelCase")]`)
@@ -53,8 +54,11 @@ telemetry, no AI features. Full scope: [BRIEF.md](./BRIEF.md).
 - `src-tauri/macos-widget/` — the macOS widget: a WidgetKit extension in Swift,
   built by `build.sh` during `tauri build` (config in `tauri.macos.conf.json`).
   `Reload.swift` is linked into the app itself by `build.rs`. Keep `Profile` in
-  `Sources/Profiles.swift` in sync with `models.rs`, and its symbol map in sync
-  with `src/components/shared/identityIcons.tsx`.
+  `Sources/Profiles.swift` in sync with `models.rs`, the colours in
+  `Sources/Views.swift` in sync with `App.css` and `Avatar.tsx`, and
+  `Metadata.appintents` in sync with `SwitchIntent` in `Sources/Switch.swift`.
+  Icons need no upkeep: `icons.mjs` renders the app's own at build time.
+  Rows must stay `Button(intent:)`: a `Link` always opens the app.
 
 The floating widget window is Windows / Linux only (`widget::NATIVE`). Row and
 header heights in `components/Widget/Widget.tsx` are mirrored as

@@ -154,6 +154,16 @@ pub fn run() {
     use commands::widget;
     use tauri::{Emitter, Manager, RunEvent, WindowEvent};
 
+    // Before anything that would make this a visible app.
+    #[cfg(target_os = "macos")]
+    if let Some(id) = instance::switch_requested() {
+        if let Err(e) = instance::switch(&id) {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+        return;
+    }
+
     let builder = tauri::Builder::default();
     // Must be the first plugin. Relaunching while only the widget is open
     // brings the main window back instead of starting a second copy. macOS has
@@ -182,7 +192,7 @@ pub fn run() {
                 keep_fullscreen_on_escape(&window);
             }
             log_err(widget::create(app.handle()));
-            // On macOS this waits until we know why the app was started (below).
+            // On macOS this waits until we know this is the only copy (below).
             #[cfg(not(target_os = "macos"))]
             log_err(widget::show_main(app.handle()));
             Ok(())
@@ -219,9 +229,6 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
 
-    // Set when a click on the macOS widget started the app.
-    #[cfg(target_os = "macos")]
-    let mut started_by_widget = false;
     // If claiming fails, carry on: a second copy beats an app that won't open.
     #[cfg(target_os = "macos")]
     let first_copy = instance::claim(app.handle()).unwrap_or_else(|e| {
@@ -231,29 +238,15 @@ pub fn run() {
 
     app.run(move |app, event| match event {
         RunEvent::Exit => log_err(widget::save_prefs(app)),
-        // Another copy is already running: hand over what this one was opened
-        // for. `Opened`, if there is a link, comes before `Ready`.
         #[cfg(target_os = "macos")]
-        RunEvent::Opened { urls } if !first_copy => {
-            started_by_widget = true;
-            log_err(instance::forward(app, &urls));
+        RunEvent::Ready if first_copy => log_err(widget::show_main(app)),
+        // Another copy is already running: bring that one to the front.
+        #[cfg(target_os = "macos")]
+        RunEvent::Ready => {
+            log_err(instance::send(instance::SHOW));
             app.exit(0);
         }
-        #[cfg(target_os = "macos")]
-        RunEvent::Ready if !first_copy && !started_by_widget => {
-            log_err(instance::forward(app, &[]));
-            app.exit(0);
-        }
-        // The window starts hidden (see tauri.conf.json) so that switching from
-        // the widget doesn't pop it open.
-        #[cfg(target_os = "macos")]
-        RunEvent::Ready if !started_by_widget => log_err(widget::show_main(app)),
-        #[cfg(target_os = "macos")]
-        RunEvent::Opened { urls } => {
-            started_by_widget = true;
-            log_err(widget::open_urls(app, &urls));
-        }
-        // Clicking the Dock icon with no window open.
+        // Clicking the Dock icon, or empty space in the widget, with no window open.
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => log_err(widget::show_main(app)),
         _ => {}

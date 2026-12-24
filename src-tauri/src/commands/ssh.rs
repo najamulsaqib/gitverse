@@ -1,30 +1,17 @@
 use std::path::PathBuf;
 use std::process::Command;
 
-use tauri::Manager;
-
 use crate::models::SshKeyInfo;
 
-/// Resolve the user's home directory, preferring Tauri's path resolver and
-/// falling back to the platform's home env var.
-pub fn home_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    if let Ok(path) = app.path().home_dir() {
-        return Ok(path);
-    }
-
-    #[cfg(windows)]
-    let var = "USERPROFILE";
-    #[cfg(not(windows))]
-    let var = "HOME";
-
-    std::env::var(var)
-        .map(PathBuf::from)
-        .map_err(|_| "could not resolve home directory".to_string())
+/// Resolve the user's home directory. Doesn't need the running app, so that
+/// `gitverse --switch` can use it (see instance.rs).
+pub fn home_dir() -> Result<PathBuf, String> {
+    std::env::home_dir().ok_or_else(|| "could not resolve home directory".to_string())
 }
 
 /// Resolve `~/.ssh`.
-fn ssh_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    Ok(home_dir(app)?.join(".ssh"))
+fn ssh_dir() -> Result<PathBuf, String> {
+    Ok(home_dir()?.join(".ssh"))
 }
 
 /// Ensure `~/.ssh` exists, creating it with mode 0700 on unix.
@@ -79,16 +66,12 @@ fn fingerprint_for(pub_path: &PathBuf) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub fn generate_ssh_key(
-    app: tauri::AppHandle,
-    name: String,
-    email: String,
-) -> Result<SshKeyInfo, String> {
+pub fn generate_ssh_key(name: String, email: String) -> Result<SshKeyInfo, String> {
     if name.is_empty() || name.contains('/') || name.contains('\\') || name.contains("..") {
         return Err("invalid key name".to_string());
     }
 
-    let dir = ssh_dir(&app)?;
+    let dir = ssh_dir()?;
     ensure_ssh_dir(&dir)?;
 
     let key_path = dir.join(&name);
@@ -139,8 +122,8 @@ pub fn generate_ssh_key(
 }
 
 #[tauri::command]
-pub fn list_ssh_keys(app: tauri::AppHandle) -> Result<Vec<SshKeyInfo>, String> {
-    let dir = ssh_dir(&app)?;
+pub fn list_ssh_keys() -> Result<Vec<SshKeyInfo>, String> {
+    let dir = ssh_dir()?;
 
     if !dir.exists() {
         return Ok(vec![]);
