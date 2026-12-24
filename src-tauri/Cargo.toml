@@ -1,6 +1,6 @@
 [package]
 name = "gitverse"
-version = "0.0.1"
+version = "0.1.0"
 description = "GitVerse - manage multiple git identities and switch between them from a desktop widget"
 authors = ["you"]
 edition = "2021"

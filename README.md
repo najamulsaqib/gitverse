@@ -77,7 +77,7 @@ cd src-tauri && cargo check # type-check the Rust backend
 
 ## Status
 
-Pre-release. See [CHANGELOG.md](./CHANGELOG.md) for what shipped.
+Latest release: 0.1.0. See [CHANGELOG.md](./CHANGELOG.md) for what shipped.
 
 ## License
 
